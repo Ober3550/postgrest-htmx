@@ -182,6 +182,10 @@ else
   ok "Admin user already exists: ${ADMIN_EMAIL}"
 fi
 
+psql "${DATABASE_URL}" --no-psqlrc -v ON_ERROR_STOP=1 \
+  -c "UPDATE private.users SET is_admin = true WHERE email = lower('${ADMIN_EMAIL}');" > /dev/null
+ok "Admin flag set for: ${ADMIN_EMAIL}"
+
 # ── Done ──────────────────────────────────────────────────────────────────────
 
 echo ""

@@ -1,0 +1,34 @@
+<article>
+  <hgroup>
+    <h2>Users</h2>
+    <p>Admins see all accounts. Regular users see only their own.</p>
+  </hgroup>
+
+  <figure>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Joined</th>
+        </tr>
+      </thead>
+      <tbody id="users-list"
+             hx-get="/api/users/list"
+             hx-trigger="load"
+             hx-swap="innerHTML">
+        <tr><td colspan="4" aria-busy="true">Loading…</td></tr>
+      </tbody>
+    </table>
+  </figure>
+</article>
+
+<script>
+  if (!localStorage.getItem('pgrst_token')) { window.location.href = '/login'; }
+
+  document.body.addEventListener('htmx:configRequest', function (e) {
+    const token = localStorage.getItem('pgrst_token');
+    if (token) e.detail.headers['Authorization'] = 'Bearer ' + token;
+  });
+</script>
