@@ -1,0 +1,83 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-app_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/reload:/var/www/reload:ro
+    depends_on:
+      - postgrest
+
+  postgrest:
+    image: postgrest/postgrest:v12.2.3
+    restart: unless-stopped
+    ports:
+      - "3333:3000"
+    environment:
+      # Authenticator role — PostgREST connects as this role and switches to
+      # web_anon or authenticated depending on the JWT.
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD:-authenticator_pass}@postgres:5432/${POSTGRES_DB:-app_db}
+      PGRST_DB_SCHEMA: api
+      PGRST_DB_ANON_ROLE: web_anon
+      # Must match app.jwt_secret set in the database (see migrations/003_jwt.sql)
+      PGRST_JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-token-change-me-32chars}
+      PGRST_OPENAPI_SERVER_PROXY_URI: http://localhost:3333
+      # Limit rows returned per request for safety
+      PGRST_DB_MAX_ROWS: 1000
+      # Expose the admin server for schema cache reloading
+      PGRST_ADMIN_SERVER_PORT: 3001
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  swagger:
+    image: swaggerapi/swagger-ui
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      API_URL: http://localhost:3333/
+    depends_on:
+      - postgrest
+
+  # ── Migration tool (golang-migrate) ────────────────────────────────────────
+  # Not started automatically. Use via the scripts or:
+  #   docker compose run --rm migrate up
+  #   docker compose run --rm migrate down 1
+  #   docker compose run --rm migrate version
+  # ── Migration tool (golang-migrate) ────────────────────────────────────────
+  # Not started automatically. Invoked via scripts/migrate.sh or directly:
+  #   docker compose run --rm migrate -path /migrations \
+  #     -database "postgres://postgres:postgres@postgres:5432/app_db?sslmode=disable" up
+  migrate:
+    image: migrate/migrate:v4.19.1
+    profiles: [tools]
+    volumes:
+      - ./migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - default
+
+volumes:
+  pgdata:

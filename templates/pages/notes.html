@@ -1,0 +1,37 @@
+<article>
+  <hgroup>
+    <h2>My Notes</h2>
+    <p>Notes are private to your account and protected by Row Level Security.</p>
+  </hgroup>
+
+  <!-- Add note form -->
+  <form hx-post="/api/notes/add"
+        hx-target="#notes-list"
+        hx-swap="innerHTML"
+        hx-trigger="submit"
+        hx-on::after-request="this.reset()">
+    <div role="group">
+      <input type="text" name="body" placeholder="Write a note…" required>
+      <button type="submit">Add</button>
+    </div>
+  </form>
+
+  <!-- Notes list — loaded and refreshed via htmx -->
+  <div id="notes-list"
+       hx-get="/api/notes/list"
+       hx-trigger="load"
+       hx-swap="innerHTML">
+    <p aria-busy="true">Loading…</p>
+  </div>
+</article>
+
+<script>
+  // Redirect to login if no token
+  if (!localStorage.getItem('pgrst_token')) { window.location.href = '/login'; }
+
+  // Inject JWT token into every htmx request on this page
+  document.body.addEventListener('htmx:configRequest', function (e) {
+    const token = localStorage.getItem('pgrst_token');
+    if (token) e.detail.headers['Authorization'] = 'Bearer ' + token;
+  });
+</script>

@@ -1,0 +1,26 @@
+<nav>
+  <ul>
+    <li><strong>PostgREST + HTMX</strong></li>
+  </ul>
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="/notes">Notes</a></li>
+    <li id="nav-auth-area">
+      <a href="/login">Log in</a>
+    </li>
+  </ul>
+</nav>
+<script>
+  (function () {
+    var token = localStorage.getItem('pgrst_token');
+    var li = document.getElementById('nav-auth-area');
+    if (token) {
+      li.innerHTML = '<a href="#" id="logout-link">Log out</a>';
+      document.getElementById('logout-link').addEventListener('click', function (e) {
+        e.preventDefault();
+        localStorage.removeItem('pgrst_token');
+        window.location.href = '/login';
+      });
+    }
+  })();
+</script>

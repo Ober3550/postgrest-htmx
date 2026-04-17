@@ -1,0 +1,31 @@
+<article>
+  <hgroup>
+    <h2>Register</h2>
+    <p>Create a new account.</p>
+  </hgroup>
+  <form id="register-form"
+        hx-post="/api/auth/register"
+        hx-headers='{"Accept": "application/json"}'
+        hx-target="#register-response"
+        hx-swap="innerHTML"
+        hx-trigger="submit">
+    <label for="reg-email">Email</label>
+    <input id="reg-email" type="email" name="email" placeholder="you@example.com" required autocomplete="username">
+    <label for="reg-password">Password</label>
+    <input id="reg-password" type="password" name="password" placeholder="min. 8 characters" required autocomplete="new-password">
+    <button type="submit">Create account</button>
+  </form>
+  <div id="register-response"></div>
+  <hr>
+  <p><small>Already have an account? <a href="/login">Log in</a>.</small></p>
+</article>
+
+<script>
+  document.body.addEventListener('htmx:afterRequest', function (e) {
+    if (e.detail.elt.id !== 'register-form') return;
+    if (e.detail.successful) {
+      document.getElementById('register-response').innerHTML =
+        '<p style="color:green">Account created! <a href="/login">Log in now</a>.</p>';
+    }
+  });
+</script>

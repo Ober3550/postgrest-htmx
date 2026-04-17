@@ -1,0 +1,46 @@
+<article>
+  <hgroup>
+    <h2>Log in</h2>
+    <p>Enter your credentials to access your account.</p>
+  </hgroup>
+  <form id="login-form"
+        hx-post="/api/auth/login"
+        hx-headers='{"Accept": "application/json"}'
+        hx-target="#login-response"
+        hx-swap="innerHTML"
+        hx-trigger="submit">
+    <label for="email">Email</label>
+    <input id="email" type="email" name="email" placeholder="you@example.com" required autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" type="password" name="password" placeholder="••••••••" required autocomplete="current-password">
+    <button type="submit">Log in</button>
+  </form>
+  <div id="login-response"></div>
+  <hr>
+  <p><small>No account? <a href="/register">Register here</a>.</small></p>
+</article>
+
+<script>
+  // Store the returned JWT and redirect — required for localStorage access
+  document.body.addEventListener('htmx:afterRequest', function (e) {
+    if (e.detail.elt.id !== 'login-form') return;
+    if (e.detail.successful) {
+      try {
+        const data = JSON.parse(e.detail.xhr.responseText);
+        if (data.token) {
+          localStorage.setItem('pgrst_token', data.token);
+          window.location.href = '/notes';
+        }
+      } catch (_) {}
+    } else {
+      document.getElementById('login-response').innerHTML =
+        '<p class="flash-error">Invalid email or password.</p>';
+    }
+  });
+
+  // Inject stored token into subsequent htmx requests
+  document.body.addEventListener('htmx:configRequest', function (e) {
+    const token = localStorage.getItem('pgrst_token');
+    if (token) e.detail.headers['Authorization'] = 'Bearer ' + token;
+  });
+</script>
