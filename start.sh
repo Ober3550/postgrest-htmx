@@ -33,10 +33,6 @@ if [[ ! -f "${SCRIPT_DIR}/.env" ]]; then
 fi
 set -a; source "${SCRIPT_DIR}/.env"; set +a
 
-if [[ "${JWT_SECRET:-}" == "super-secret-jwt-token-change-me-32chars" ]]; then
-  warn "JWT_SECRET is still the default placeholder — change it in .env."
-fi
-
 # ── 1. Start services ─────────────────────────────────────────────────────────
 
 step "Starting services (postgres, postgrest, nginx, swagger)"

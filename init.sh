@@ -110,18 +110,26 @@ esac
 
 step "Environment"
 if [[ ! -f "${SCRIPT_DIR}/.env" ]]; then
-  cp "${SCRIPT_DIR}/.env.example" "${SCRIPT_DIR}/.env"
-  warn ".env created from .env.example"
-  warn "Edit .env and set a strong JWT_SECRET before going to production."
+  # Generate secure random values for secrets (|| true suppresses SIGPIPE from head -c)
+  # Use only alphanumeric chars to avoid sed replacement metacharacters (&, \, |)
+  _pg_pass="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24 || true)"
+  _auth_pass="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 24 || true)"
+  _jwt_secret="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 48 || true)"
+  _admin_pass="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16 || true)"
+
+  sed \
+    -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${_pg_pass}|" \
+    -e "s|^AUTHENTICATOR_PASSWORD=.*|AUTHENTICATOR_PASSWORD=${_auth_pass}|" \
+    -e "s|^JWT_SECRET=.*|JWT_SECRET=${_jwt_secret}|" \
+    -e "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=${_admin_pass}|" \
+    "${SCRIPT_DIR}/.env.example" > "${SCRIPT_DIR}/.env"
+
+  ok ".env created with generated secrets"
 else
   ok ".env exists"
 fi
 
 set -a; source "${SCRIPT_DIR}/.env"; set +a
-
-if [[ "${JWT_SECRET:-}" == "super-secret-jwt-token-change-me-32chars" ]]; then
-  warn "JWT_SECRET is still the default placeholder — change it in .env."
-fi
 
 # ── 4. Start services temporarily to run migrations ──────────────────────────
 
@@ -149,6 +157,24 @@ done
 
 step "Running migrations"
 "${SCRIPT_DIR}/scripts/migrate.sh"
+
+# ── 6b. Sync authenticator password ──────────────────────────────────────────
+# Migration 001 creates the authenticator role with a placeholder password.
+# Update it to match the generated AUTHENTICATOR_PASSWORD from .env.
+
+step "Syncing authenticator role password"
+DATABASE_URL="${DATABASE_URL:-postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD:-postgres}@localhost:5432/${POSTGRES_DB}}"
+psql "${DATABASE_URL}" --no-psqlrc -v ON_ERROR_STOP=1 \
+  -c "ALTER ROLE authenticator PASSWORD '${AUTHENTICATOR_PASSWORD}';" > /dev/null
+ok "authenticator password updated"
+
+# ── 6c. Sync JWT secret in DB ─────────────────────────────────────────────────
+# Migration 003 sets a placeholder JWT secret. Update it to match .env.
+
+step "Syncing JWT secret in database"
+psql "${DATABASE_URL}" --no-psqlrc -v ON_ERROR_STOP=1 \
+  -c "ALTER DATABASE ${POSTGRES_DB} SET app.jwt_secret TO '${JWT_SECRET}';" > /dev/null
+ok "JWT secret updated"
 
 # ── 7. Load templates ─────────────────────────────────────────────────────────
 
